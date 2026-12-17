@@ -1,0 +1,17 @@
+Detective100App/
+├── build.gradle.kts
+├── settings.gradle.kts
+└── app/
+    ├── build.gradle.kts
+    ├── proguard-rules.pro
+    └── src/
+        └── main/
+            ├── AndroidManifest.xml
+            ├── java/com/emad/detective100/
+            │   ├── DetectiveModels.kt
+            │   ├── CasesGenerator100.kt
+            │   ├── LogicalDetectiveEngine.kt
+            │   └── MainActivity.kt
+            └── res/
+                └── values/
+                    └── strings.xml
