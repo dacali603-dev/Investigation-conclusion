@@ -18,26 +18,40 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
 
-      - name: Locate Android project root and build Debug APK
+      - name: Normalize nested app folder and build APK
         run: |
-          PROJECT_DIR=$(find . -maxdepth 4 -name "settings.gradle.kts" -o -name "settings.gradle" | head -n 1 | xargs dirname)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "لم يتم العثور على settings.gradle أو settings.gradle.kts"
+          set -e
+          SRC_MAIN_DIR=$(find . -type d -path "*/src/main" | head -n 1)
+          if [ -z "$SRC_MAIN_DIR" ]; then
+            echo "لم يتم العثور على src/main"
             exit 1
           fi
-          echo "تم العثور على جذر المشروع في: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
+          echo "تم العثور على src/main في: $SRC_MAIN_DIR"
 
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon
-          else
-            gradle assembleDebug --no-daemon
+          # استخراج المجلد الأب الذي يحتوي على src/main (مثل app/app أو app)
+          REAL_APP_DIR=$(dirname "$(dirname "$SRC_MAIN_DIR")")
+          echo "مجلد الوحدة الفعلي: $REAL_APP_DIR"
+
+          # إذا كان هناك تكرار app/app، ننسخ المحتوى الفعلي إلى app/src بشكل نظيف
+          if [ "$REAL_APP_DIR" != "./app" ] && [ "$REAL_APP_DIR" != "app" ]; then
+            mkdir -p app
+            rm -rf app/src
+            cp -r "$REAL_APP_DIR/src" app/src
+            if [ -f "$REAL_APP_DIR/proguard-rules.pro" ] && [ ! -f "app/proguard-rules.pro" ]; then
+              cp "$REAL_APP_DIR/proguard-rules.pro" app/proguard-rules.pro
+            fi
           fi
 
-          APK_PATH=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          # التأكد من وجود gradle wrapper أو استخدام gradle المثبت
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: Upload Debug APK artifact
